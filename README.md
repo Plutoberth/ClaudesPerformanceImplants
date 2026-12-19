@@ -4,7 +4,12 @@ Engine upgrades for Cyberpunk 2077. Implant #1: quickloads in half the time.
 
 A RED4ext plugin plus one engine setting that shortens save loads, especially repeated quickloads (F9). On the test PC
 an F9 quickload went from 19.05 s to 8.86 s (median of repeated loads, game 2.51). What each tweak does, and why it
-is safe, is in [TWEAKS.md](TWEAKS.md).
+should be safe, is in [TWEAKS.md](TWEAKS.md).
+
+> **Warning: experimental.** This plugin changes how the game engine loads saves. It **may cause instability**
+> (crashes, freezes, visual glitches) **or save corruption**. Back up your saves before installing it, keep a few
+> manual saves while you use it, and if anything looks wrong, switch the tweaks off or remove the mod, and please
+> report it.
 
 ## Requirements
 
@@ -23,8 +28,8 @@ That adds:
     red4ext/plugins/ClaudesPerformanceImplants/config.ini
     engine/config/platform/pc/claudes_performance_implants.ini
 
-To uninstall, delete those files. Nothing else is changed on disk: the plugin changes the game only in memory, and
-saves are not touched.
+To uninstall, delete those files. Nothing else is changed on disk: the plugin changes the game only in memory and
+never edits save files (but see the warning above: a game running with it could still write a broken save).
 
 ## Settings
 
@@ -56,7 +61,8 @@ load. On 16 GB systems, turn it off if you see stutter or paging after loads.
 - Each place the plugin changes is found by a byte signature and checked before use. On a game version where a site
   does not match, only the tweaks that need it are disabled; the log says which.
 - Log: `red4ext/logs/`, file name starting with `claudesperformanceimplants`.
-- No save data is changed. Removing the mod returns the game to normal.
+- The plugin never edits save files, and saves made with it loaded fine without it in testing. It is experimental,
+  though: it may cause instability or save corruption, so keep backups. Removing the mod returns the game to normal.
 - Other mods that change loading itself may conflict. Please report what you use with it.
 
 ## Building

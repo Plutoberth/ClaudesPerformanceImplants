@@ -1,8 +1,9 @@
 # The tweaks
 
-Every tweak can be switched off on its own (Mod Settings menu or `config.ini`). Nothing is written to saves and no
-game files are changed: the plugin changes the running game in memory, and each place it changes is found by a byte
-signature and checked first.
+Every tweak can be switched off on its own (Mod Settings menu or `config.ini`). The plugin never edits save files or
+game files: it changes the running game in memory, and each place it changes is found by a byte signature and
+checked first. The "why it's safe" notes explain the reasoning behind each tweak, but the plugin is experimental and
+may cause instability or save corruption; back up your saves.
 
 ## 1. Reuse resources between quickloads (`keepResources`)
 
