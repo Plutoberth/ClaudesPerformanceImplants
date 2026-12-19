@@ -1,6 +1,6 @@
 // Claude's Performance Implants: a RED4ext plugin that shortens Cyberpunk 2077 save loads (F9 quickload and Load Game).
 //
-// Six independent tweaks, each switchable in game (Mod Settings) or in config.ini:
+// Seven independent tweaks, each switchable in game (Mod Settings) or in config.ini:
 //  1. Texture cutoff  - while a save is being restored, ordinary textures up to 1,048,576 texels may share heaps
 //                       instead of each getting a dedicated allocation (stock cutoff 65,536). Stock returns at loading
 //                       stage 14, or after 40 s.
@@ -15,11 +15,15 @@
 //  6. Loader reserve  - optional, off by default: sets the engine's [ResourceLoaderThrottler]
 //                       FloodMinNonLoadingThreads (threads kept free of flood loading) and makes the loader
 //                       recompute its cached worker limits, so a change applies without a restart.
+//  7. Short update    - sets the engine's [Session/Loading] UpdateBehindLoadingScreenDuration to 0.25 s (stock 2 s),
+//                       the world update the session runs behind the loading screen before it lifts. Done in the
+//                       plugin instead of an engine .ini so the mod is a single plugin folder.
 //
 // Every hook and patch site is located by a byte signature taken from the Steam 2.51 executable and checked before
 // use; a site that does not match exactly once disables only the tweaks that need it. Hooks run before the original
 // function with all argument registers preserved; code patches change at most two bytes and are re-read after each
-// write. The loader reserve hook is the only one that writes engine state: one config value and one cache flag.
+// write. Engine state is written in two places only: the loader reserve (one config value and one cache flag) and
+// the update window (one config value).
 
 #define _CRT_SECURE_NO_WARNINGS
 #define WIN32_LEAN_AND_MEAN
@@ -49,7 +53,7 @@
 
 #define CPI_VERSION_MAJOR 1
 #define CPI_VERSION_MINOR 0
-#define CPI_VERSION_PATCH 0
+#define CPI_VERSION_PATCH 1
 
 namespace
 {
@@ -93,6 +97,11 @@ Setting g_settings[] = {
      "The loading screen no longer waits for global illumination to finish relighting; it finishes behind the "
      "fade-in instead. Lighting may settle during the first moment after a load.",
      true},
+    {"shortLoadingUpdate", "Shorter update behind the loading screen",
+     "Sets the game's own UpdateBehindLoadingScreenDuration option to 0.25 s (stock 2 s): the world update that "
+     "runs behind the loading screen at the end of a load finishes sooner. Never lengthens a shorter value set by "
+     "another mod.",
+     true},
 };
 // Loader reserve: 0 = leave FloodMinNonLoadingThreads as the game (or another mod's .ini) set it.
 constexpr const char* kReserveKey = "loaderReserve";
@@ -106,6 +115,7 @@ enum
     kQuest,
     kDelay,
     kGi,
+    kUpdate,
     kSettingCount
 };
 
@@ -113,6 +123,7 @@ bool On(int i)
 {
     return g_settings[i].value.load(std::memory_order_relaxed);
 }
+void ApplyUpdateWindow();
 
 std::wstring PluginDir()
 {
@@ -238,6 +249,7 @@ void RegisterModSettings()
         v.callback = std::make_shared<MS::Callback>([i](RED4ext::CName, RED4ext::CName, MS::VariableType value) {
             if (g_settings[i].value.exchange(value.b) != value.b)
                 Info("%s %s", g_settings[i].key, value.b ? "on" : "off");
+            if (i == kUpdate) ApplyUpdateWindow();
         });
         add(&v);
     }
@@ -297,6 +309,7 @@ const Signature kSigs[] = {
     {"GiRelitCheck", 0x3494BE7, "83 BA 18 01 00 00 05 72 ?? 48 83 C0 08 48 3B C1"},
     {"DelayEventCompare", 0x1FA8AE5, "F3 0F 10 45 77 0F 2F C6 0F 87 ?? ?? ?? ?? 48 8B"},
     {"LoaderLimits", 0x392C70, "48 83 EC 08 80 79 18 00 4C 8B D1 44 8B DA 0F 85"},
+    {"LoadingUpdateCompare", 0x36ECE1D, "F2 0F 5C 83 00 03 00 00 F2 0F 5A C0 0F 2F 05 ??"},
 };
 enum
 {
@@ -312,6 +325,7 @@ enum
     sGi,
     sDelay,
     sLimits,
+    sUpdate,
     kSigCount
 };
 uint8_t* g_site[kSigCount] = {};
@@ -779,6 +793,41 @@ void OnLoaderLimits(uintptr_t rcx, uintptr_t, uintptr_t, uintptr_t)
              g_floodGame);
 }
 
+// ---- 7. update window behind the loading screen -----------------------------------------------------------------
+// The session compares the time it has spent updating behind the loading screen with the float config value
+// [Session/Loading] UpdateBehindLoadingScreenDuration at every check, so a write takes effect at once. A value the
+// plugin did not write came from the game or an .ini: it becomes the "off" value, and the plugin never lengthens it.
+constexpr float kUpdateWindow = 0.25f;
+float* g_updateWindow = nullptr;
+float g_updateGame = 0;                  // the game's (or an .ini's) value
+std::atomic<float> g_updateWritten{-1}; // what the plugin last wrote; -1 = nothing yet
+SRWLOCK g_updateLock = SRWLOCK_INIT;
+
+bool ResolveUpdateWindow(uint8_t* site)
+{
+    // site+0xC: comiss xmm0, [rip+disp32]; the config variable keeps its name pointer 0x28 bytes before the value.
+    uint8_t* insn = site + 0xC;
+    if (insn[0] != 0x0F || insn[1] != 0x2F || insn[2] != 0x05) return false;
+    auto value = reinterpret_cast<float*>(Rel32(insn, 3, 7));
+    auto name = *reinterpret_cast<const char**>(reinterpret_cast<uint8_t*>(value) - 0x28);
+    if (IsBadReadPtr(name, 34) || strcmp(name, "UpdateBehindLoadingScreenDuration") != 0) return false;
+    g_updateWindow = value;
+    return true;
+}
+
+void ApplyUpdateWindow()
+{
+    if (!g_updateWindow) return;
+    AcquireSRWLockExclusive(&g_updateLock);
+    float cur = *g_updateWindow;
+    if (cur != g_updateWritten.load()) g_updateGame = cur;
+    float want = On(kUpdate) && kUpdateWindow < g_updateGame ? kUpdateWindow : g_updateGame;
+    if (cur != want) *g_updateWindow = want;
+    if (g_updateWritten.exchange(want) != want)
+        Info("Loading-screen update window %.2f s (the game's own value is %.2f s)", want, g_updateGame);
+    ReleaseSRWLockExclusive(&g_updateLock);
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Hook handlers
 // ---------------------------------------------------------------------------------------------------------------
@@ -796,6 +845,8 @@ void OnRestoreStart(uintptr_t, uintptr_t, uintptr_t, uintptr_t)
 void OnStage(uintptr_t rcx, uintptr_t, uintptr_t, uintptr_t)
 {
     int state = *reinterpret_cast<int32_t*>(rcx + 0x124);
+    // re-applied if an .ini (read after the plugin loads) or anything else changed the value
+    if (g_has[kUpdate] && *g_updateWindow != g_updateWritten.load(std::memory_order_relaxed)) ApplyUpdateWindow();
     if (g_texActive && (state == 14 || GetTickCount64() - g_texSince > 40000))
     {
         TexSet(false);
@@ -876,6 +927,8 @@ void Install()
     if (g_site[sGi]) memcpy(g_giOrig, g_site[sGi] + 7, 2);
     bool reserve = g_site[sLimits] && ResolveFloodReserve(g_site[sLimits]);
     if (g_site[sLimits] && !reserve) Warn("FloodMinNonLoadingThreads check failed: loader reserve disabled");
+    g_has[kUpdate] = g_site[sUpdate] && ResolveUpdateWindow(g_site[sUpdate]);
+    if (g_site[sUpdate] && !g_has[kUpdate]) Warn("UpdateBehindLoadingScreenDuration check failed: update window disabled");
 
     g_code = reinterpret_cast<uint8_t*>(VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
 
@@ -921,8 +974,9 @@ void Install()
     if (g_code) VirtualProtect(g_code, 4096, PAGE_EXECUTE_READ, &old);
 
     if (g_has[kTexture] && g_site[sTexture][4] != 1) TexSet(false);
-    Info("Tweaks available: texture %d, resources %d, quest %d, delay %d, GI %d, loader reserve %d", g_has[kTexture],
-         g_has[kTokens], g_has[kQuest], g_has[kDelay], g_has[kGi], reserve);
+    ApplyUpdateWindow();
+    Info("Tweaks available: texture %d, resources %d, quest %d, delay %d, GI %d, update window %d, loader reserve %d",
+         g_has[kTexture], g_has[kTokens], g_has[kQuest], g_has[kDelay], g_has[kGi], g_has[kUpdate], reserve);
 }
 } // namespace
 

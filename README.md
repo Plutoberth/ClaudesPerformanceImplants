@@ -21,14 +21,12 @@ should be safe, is in [TWEAKS.md](TWEAKS.md).
 
 ## Install
 
-Extract the archive into the game folder (the one with `bin`, `engine` and `red4ext`), or install with Vortex or MO2.
-That adds:
+Install with Vortex or MO2, or extract the archive into the game folder (the one with `bin`, `engine` and `red4ext`).
+Everything goes in one folder: the plugin, its `config.ini` and these docs.
 
-    red4ext/plugins/ClaudesPerformanceImplants/ClaudesPerformanceImplants.dll
-    red4ext/plugins/ClaudesPerformanceImplants/config.ini
-    engine/config/platform/pc/claudes_performance_implants.ini
+    red4ext/plugins/ClaudesPerformanceImplants/
 
-To uninstall, delete those files. Nothing else is changed on disk: the plugin changes the game only in memory and
+To uninstall, delete that folder. Nothing else is changed on disk: the plugin changes the game only in memory and
 never edits save files (but see the warning above: a game running with it could still write a broken save).
 
 ## Settings
@@ -43,10 +41,9 @@ Without it: edit `red4ext/plugins/ClaudesPerformanceImplants/config.ini` and res
 | Reuse quest data between quickloads | on | The same for quest phase data. |
 | Skip the 0.3 s quickload delay | on | The quickload script waits 0.3 s before it unloads the world. This removes that wait and only that one. |
 | Don't wait for lighting to settle | on | The loading screen no longer waits for global illumination to finish relighting. It finishes during the fade-in. |
+| Shorter update behind the loading screen | on | Sets the game's own option `[Session/Loading] UpdateBehindLoadingScreenDuration` to 0.25 s (stock 2 s), so the world update that runs behind the loading screen finishes sooner. A shorter value set by another mod is kept. |
 | Loader reserve | 0 (off) | How many CPU threads the game keeps free of background loading while a save loads (the engine's `FloodMinNonLoadingThreads`). 0 leaves the game's value alone. CPU-dependent and experimental: on the 4-core / 8-thread test CPU, 6 measured 8.42 s in one run but 8.89 s and 9.10 s in two repeats, against 8.86 s without it, so no reliable gain there. |
 
-`claudes_performance_implants.ini` sets a stock engine option, `[Session/Loading] UpdateBehindLoadingScreenDuration =
-0.25`: a shorter interval of world updates behind the loading screen.
 
 If another mod already sets `FloodMinNonLoadingThreads` (for example Loading Thread Tuner), leave Loader reserve at 0,
 or the plugin's value replaces that mod's.
@@ -72,7 +69,7 @@ Visual Studio 2022 with the C++ workload, and the header-only RED4ext.SDK 1.1.0:
     git clone --branch 1.1.0 https://github.com/wopss/RED4ext.SDK deps\RED4ext.SDK
     build.cmd
 
-The DLL is written to `build\`. `package\` holds the config.ini and engine .ini that ship with it.
+The DLL is written to `build\`. `package\` holds the config.ini that ships with it.
 
 ## Credits
 

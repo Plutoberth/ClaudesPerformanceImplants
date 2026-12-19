@@ -58,10 +58,12 @@ the game's value alone.
 something new). The engine clamps the result to at least one loading thread. The best value depends on the CPU, so it
 is off unless you choose one.
 
-## 7. Engine setting (`claudes_performance_implants.ini`)
+## 7. Shorter update behind the loading screen (`shortLoadingUpdate`)
 
-One line in a standard engine config file: `[Session/Loading] UpdateBehindLoadingScreenDuration = 0.25`, so the world
-update that runs behind the loading screen finishes sooner.
+At the end of a load, the game keeps updating the world behind the loading screen for up to the time set in its own
+option `[Session/Loading] UpdateBehindLoadingScreenDuration` (2 s stock). The plugin sets that option to 0.25 s, so the
+loading screen lifts sooner. If another mod's .ini already sets a shorter value, that value is kept. (Version 1.0.0
+shipped this as a separate engine .ini file; it is now done by the plugin, so the mod is a single folder.)
 
-**Why it's safe:** it's a stock engine option, read from the game's own config folder like any .ini tweak. Delete the
-file to undo it.
+**Why it's safe:** it's the game's own option, the same one an .ini file can set; the plugin only writes the value.
+Switching it off restores the game's value at once.
