@@ -251,7 +251,7 @@ void RegisterModSettings()
     v.displayName = "Loader reserve (0 = game default)";
     v.description = "How many CPU threads the game keeps free of background loading while a save loads "
                     "(FloodMinNonLoadingThreads). 0 leaves the game's value alone. The best value depends on your CPU: "
-                    "on a 4-core / 8-thread CPU, 6 was fastest. Applies from the next load.";
+                    "experimental: it showed no reliable gain on the 4-core / 8-thread test CPU. Applies from the next load.";
     v.order = (uint32_t)kSettingCount;
     v.defaultValue.i32 = g_reserve.load();
     v.stepValue.i32 = 1;

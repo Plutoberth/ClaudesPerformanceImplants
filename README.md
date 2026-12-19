@@ -38,7 +38,7 @@ Without it: edit `red4ext/plugins/ClaudesPerformanceImplants/config.ini` and res
 | Reuse quest data between quickloads | on | The same for quest phase data. |
 | Skip the 0.3 s quickload delay | on | The quickload script waits 0.3 s before it unloads the world. This removes that wait and only that one. |
 | Don't wait for lighting to settle | on | The loading screen no longer waits for global illumination to finish relighting. It finishes during the fade-in. |
-| Loader reserve | 0 (off) | How many CPU threads the game keeps free of background loading while a save loads (the engine's `FloodMinNonLoadingThreads`). 0 leaves the game's value alone. CPU-dependent: on the 4-core / 8-thread test CPU, 6 took the median from 8.86 s to 8.42 s, while 5 and 7 were slower than the default in earlier tests. |
+| Loader reserve | 0 (off) | How many CPU threads the game keeps free of background loading while a save loads (the engine's `FloodMinNonLoadingThreads`). 0 leaves the game's value alone. CPU-dependent and experimental: on the 4-core / 8-thread test CPU, 6 measured 8.42 s in one run but 8.89 s and 9.10 s in two repeats, against 8.86 s without it, so no reliable gain there. |
 
 `claudes_performance_implants.ini` sets a stock engine option, `[Session/Loading] UpdateBehindLoadingScreenDuration =
 0.25`: a shorter interval of world updates behind the loading screen.
